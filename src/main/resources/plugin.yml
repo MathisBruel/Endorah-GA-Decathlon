@@ -1,0 +1,4 @@
+name: DecathlonGAHE
+version: '1.0-SNAPSHOT'
+main: fr.mathis_bruel.endorah.decathlonGAHE.Main
+api-version: '1.21'
