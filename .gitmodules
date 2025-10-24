@@ -1,0 +1,3 @@
+[submodule "src/main/resources/GA_classement_player"]
+	path = src/main/resources/GA_classement_player
+	url = git@github.com:EndorahMc/GA_classement_player.git
