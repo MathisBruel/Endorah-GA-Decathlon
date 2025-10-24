@@ -81,45 +81,62 @@ public class WebManager {
 
     private void copyResourceDirectory(String resourceDir, File destDir) {
         try {
-            var jarFile = new File(Main.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            java.net.URI uri = Main.class.getProtectionDomain().getCodeSource().getLocation().toURI();
+            File jarFile = new File(uri);
 
             if (jarFile.isFile()) {
                 // Mode production (JAR)
-                try (var jar = new java.util.jar.JarFile(jarFile)) {
-                    var entries = jar.entries();
+                java.util.jar.JarFile jar = null;
+                try {
+                    jar = new java.util.jar.JarFile(jarFile);
+                    java.util.Enumeration<java.util.jar.JarEntry> entries = jar.entries();
                     while (entries.hasMoreElements()) {
-                        var entry = entries.nextElement();
-                        var entryName = entry.getName();
+                        java.util.jar.JarEntry entry = entries.nextElement();
+                        String entryName = entry.getName();
 
                         if (entryName.startsWith(resourceDir + "/") && !entry.isDirectory()) {
-                            var fileName = entryName.substring(entryName.lastIndexOf('/') + 1);
-                            var destFile = new File(destDir, fileName);
+                            String fileName = entryName.substring(entryName.lastIndexOf('/') + 1);
+                            File destFile = new File(destDir, fileName);
 
                             if (!destFile.exists()) {
-                                try (var is = jar.getInputStream(entry)) {
+                                java.io.InputStream is = null;
+                                try {
+                                    is = jar.getInputStream(entry);
                                     Files.copy(is, destFile.toPath());
+                                } finally {
+                                    if (is != null) {
+                                        is.close();
+                                    }
                                 }
                             }
                         }
                     }
+                } finally {
+                    if (jar != null) {
+                        jar.close();
+                    }
                 }
             } else {
                 // Mode développement (dossier)
-                var resourceUrl = Main.class.getClassLoader().getResource(resourceDir);
+                java.net.URL resourceUrl = Main.class.getClassLoader().getResource(resourceDir);
                 if (resourceUrl != null) {
-                    var resourcePath = Paths.get(resourceUrl.toURI());
-                    Files.walk(resourcePath)
-                        .filter(Files::isRegularFile)
-                        .forEach(source -> {
-                            try {
-                                var destFile = new File(destDir, source.getFileName().toString());
-                                if (!destFile.exists()) {
-                                    Files.copy(source, destFile.toPath());
+                    Path resourcePath = Paths.get(resourceUrl.toURI());
+                    java.util.stream.Stream<Path> walk = Files.walk(resourcePath);
+                    try {
+                        walk.filter(Files::isRegularFile)
+                            .forEach(source -> {
+                                try {
+                                    File destFile = new File(destDir, source.getFileName().toString());
+                                    if (!destFile.exists()) {
+                                        Files.copy(source, destFile.toPath());
+                                    }
+                                } catch (IOException e) {
+                                    Bukkit.getLogger().warning("§e[WebManager] Erreur copie: " + e.getMessage());
                                 }
-                            } catch (IOException e) {
-                                Bukkit.getLogger().warning("§e[WebManager] Erreur copie: " + e.getMessage());
-                            }
-                        });
+                            });
+                    } finally {
+                        walk.close();
+                    }
                 }
             }
         } catch (Exception e) {
@@ -129,7 +146,8 @@ public class WebManager {
 
     public void start() {
         try {
-            server = HttpServer.create(new InetSocketAddress(host, port), 0);
+            // Utilise 0.0.0.0 pour écouter sur toutes les interfaces (nécessaire dans Docker)
+            server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0);
             server.createContext("/", new StaticFileHandler());
             server.setExecutor(null);
             server.start();
