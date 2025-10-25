@@ -8,6 +8,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -48,6 +49,7 @@ public enum Games {
     private Consumer<String> startHandler;
     private Consumer<Player> leaveHandler;
     private Function<String, Boolean> arenaExistsHandler;
+    private HashMap<Player, String> classement;
 
     Games(String displayName, JavaPlugin plugin, List<String> arenes, BiConsumer<Player, String> joinHandler, Consumer<String> startHandler, Consumer<Player> leaveHandler, Function<String, Boolean> arenaExistsHandler) {
         this.displayName = displayName;
@@ -57,6 +59,7 @@ public enum Games {
         this.startHandler = startHandler;
         this.leaveHandler = leaveHandler;
         this.arenaExistsHandler = arenaExistsHandler;
+        this.classement = new HashMap<>();
     }
 
     public String getDisplayName() {
@@ -87,6 +90,13 @@ public enum Games {
         return arenaExistsHandler;
     }
 
+    public HashMap<Player, String> getClassement() {
+        return classement;
+    }
+
+    public void setClassement(HashMap<Player, String> classement) {
+        this.classement = classement;
+    }
 
     /**
      * Obtient un jeu par son nom d'affichage

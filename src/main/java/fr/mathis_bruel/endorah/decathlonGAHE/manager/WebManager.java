@@ -30,7 +30,7 @@ public class WebManager {
         public int gameNumber;
         public String gameName;
         public String status; // "unavailable", "in-progress", "finished"
-        public Map<String, Float> rankings; // Nom du joueur -> Score
+        public Map<String, String> rankings; // Nom du joueur -> Score
 
         public GameState(int gameNumber, String status) {
             this.gameNumber = gameNumber;
@@ -44,23 +44,37 @@ public class WebManager {
         this.host = host;
         this.port = port;
 
-        // Initialiser les 10 jeux avec le statut "unavailable"
         for (int i = 1; i <= 10; i++) {
             gameStates.put(i, new GameState(i, "unavailable"));
         }
 
-        // ...existing code...
         File webFolder = new File(Main.getInstance().getDataFolder(), "web");
         if (!webFolder.exists()) {
             webFolder.mkdirs();
         }
 
-        // Copie automatiquement les fichiers web depuis les ressources du JAR
         copyWebResources(webFolder);
 
         this.webRoot = webFolder.toPath();
 
         start();
+    }
+
+    public void loadGameStates(Map<Integer, fr.mathis_bruel.endorah.decathlonGAHE.manager.GamesManager.GameHistoryEntry> gameHistory, int currentGameNumber) {
+        for (Map.Entry<Integer, fr.mathis_bruel.endorah.decathlonGAHE.manager.GamesManager.GameHistoryEntry> entry : gameHistory.entrySet()) {
+            int gameNumber = entry.getKey();
+            fr.mathis_bruel.endorah.decathlonGAHE.manager.GamesManager.GameHistoryEntry historyEntry = entry.getValue();
+            
+            GameState state = new GameState(gameNumber, "finished");
+            state.gameName = historyEntry.getGameName();
+            if (historyEntry.getRankings() != null) {
+                state.rankings.putAll(historyEntry.getRankings());
+            }
+            
+            gameStates.put(gameNumber, state);
+        }
+        
+        Bukkit.getLogger().info("§a[WebManager] États des jeux chargés: " + gameHistory.size() + " jeux terminés");
     }
 
     private void copyWebResources(File webFolder) {
@@ -215,7 +229,7 @@ public class WebManager {
     /**
      * Définit un jeu comme terminé avec les classements
      */
-    public void setGameFinished(int gameNumber, String gameName, HashMap<Player, Float> rankings) {
+    public void setGameFinished(int gameNumber, String gameName, HashMap<Player, String> rankings) {
         if (gameNumber >= 1 && gameNumber <= 10) {
             GameState state = new GameState(gameNumber, "finished");
             state.gameName = gameName;
@@ -296,46 +310,61 @@ public class WebManager {
                 return;
             }
 
-            // Construire le JSON avec tous les états des jeux
-            StringBuilder jsonBuilder = new StringBuilder();
-            jsonBuilder.append("{\"games\": {");
+            try {
+                StringBuilder jsonBuilder = new StringBuilder();
+                jsonBuilder.append("{\"games\": {");
 
-            boolean first = true;
-            for (int i = 1; i <= 10; i++) {
-                GameState state = gameStates.get(i);
-                if (!first) jsonBuilder.append(",");
-                first = false;
+                boolean first = true;
+                for (int i = 1; i <= 10; i++) {
+                    GameState state = gameStates.get(i);
+                    if (!first) jsonBuilder.append(",");
+                    first = false;
 
-                jsonBuilder.append("\"").append(i).append("\": {");
-                jsonBuilder.append("\"gameNumber\":").append(state.gameNumber).append(",");
-                jsonBuilder.append("\"gameName\":\"").append(escapeJson(state.gameName)).append("\",");
-                jsonBuilder.append("\"status\":\"").append(state.status).append("\",");
-                jsonBuilder.append("\"rankings\":{");
+                    jsonBuilder.append("\"").append(i).append("\": {");
+                    jsonBuilder.append("\"gameNumber\":").append(state.gameNumber).append(",");
+                    jsonBuilder.append("\"gameName\":\"").append(escapeJson(state.gameName)).append("\",");
+                    jsonBuilder.append("\"status\":\"").append(state.status).append("\",");
+                    jsonBuilder.append("\"rankings\":{");
 
-                // Ajouter les rankings triés par score
-                boolean firstRank = true;
-                var sortedRankings = state.rankings.entrySet().stream()
-                        .sorted((e1, e2) -> Float.compare(e2.getValue(), e1.getValue()))
-                        .toList();
+                    boolean firstRank = true;
+                    if (!state.rankings.isEmpty()) {
+                        var sortedRankings = state.rankings.entrySet().stream()
+                                .sorted((e1, e2) -> {
+                                    try {
+                                        return Float.compare(
+                                                Float.parseFloat(e2.getValue().replace(",", ".")), 
+                                                Float.parseFloat(e1.getValue().replace(",", "."))
+                                        );
+                                    } catch (NumberFormatException e) {
+                                        return 0;
+                                    }
+                                })
+                                .toList();
 
-                int rank = 1;
-                for (var entry : sortedRankings) {
-                    if (!firstRank) jsonBuilder.append(",");
-                    firstRank = false;
-                    jsonBuilder.append("\"").append(rank).append("\":{");
-                    jsonBuilder.append("\"name\":\"").append(escapeJson(entry.getKey())).append("\",");
-                    jsonBuilder.append("\"score\":").append(entry.getValue());
+                        int rank = 1;
+                        for (var entry : sortedRankings) {
+                            if (!firstRank) jsonBuilder.append(",");
+                            firstRank = false;
+                            jsonBuilder.append("\"").append(rank).append("\":{");
+                            jsonBuilder.append("\"name\":\"").append(escapeJson(entry.getKey())).append("\",");
+                            jsonBuilder.append("\"score\":\"").append(escapeJson(entry.getValue())).append("\"");
+                            jsonBuilder.append("}");
+                            rank++;
+                        }
+                    }
+
                     jsonBuilder.append("}");
-                    rank++;
+                    jsonBuilder.append("}");
                 }
 
-                jsonBuilder.append("}");
-                jsonBuilder.append("}");
+                jsonBuilder.append("}}");
+
+                sendJsonResponse(exchange, 200, jsonBuilder.toString());
+            } catch (Exception e) {
+                Bukkit.getLogger().severe("[WebManager] Erreur lors de la génération JSON: " + e.getMessage());
+                e.printStackTrace();
+                sendJsonResponse(exchange, 500, "{\"error\": \"Internal server error\"}");
             }
-
-            jsonBuilder.append("}}");
-
-            sendJsonResponse(exchange, 200, jsonBuilder.toString());
         }
 
         private void sendJsonResponse(HttpExchange exchange, int statusCode, String json) throws IOException {

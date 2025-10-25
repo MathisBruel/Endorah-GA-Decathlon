@@ -39,12 +39,14 @@ public final class Main extends JavaPlugin {
         Bukkit.getServer().getConsoleSender().sendMessage("§6-------------------------------------");
 
         this.instance = this;
-        gamesManager = new GamesManager();
         saveDefaultConfig();
         this.listenerManager = new ListenerManager(this);
         this.listenerManager.registerListener();
 
         this.webManager = new WebManager(this.getConfig().getString("web.host"), this.getConfig().getInt("web.port"));
+        
+        gamesManager = new GamesManager();
+        gamesManager.initialize();
 
         getCommand("decathlon").setTabCompleter(new DecathlonTabCompleter());
         getCommand("decathlon").setExecutor(new DecathlonCommand());

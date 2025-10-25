@@ -1,3 +1,9 @@
 web:
   port: 25579
   host: localhost
+
+# Structure exemple du décathlon (généré automatiquement):
+# decathlon:
+#   currentGameNumber: 0
+#   gameHistory: {}
+#   globalRanking: {}
