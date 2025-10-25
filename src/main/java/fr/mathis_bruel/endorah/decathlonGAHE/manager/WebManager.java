@@ -5,6 +5,7 @@ import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import fr.mathis_bruel.endorah.decathlonGAHE.Main;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 
 import java.io.File;
 import java.io.IOException;
@@ -13,18 +14,42 @@ import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class WebManager {
     private String host;
     private int port;
     private HttpServer server;
     private Path webRoot;
+    private final Map<Integer, GameState> gameStates = new ConcurrentHashMap<>();
+
+    // Classe interne pour représenter l'état d'un jeu
+    public static class GameState {
+        public int gameNumber;
+        public String gameName;
+        public String status; // "unavailable", "in-progress", "finished"
+        public Map<String, Float> rankings; // Nom du joueur -> Score
+
+        public GameState(int gameNumber, String status) {
+            this.gameNumber = gameNumber;
+            this.status = status;
+            this.gameName = "? ? ?";
+            this.rankings = new HashMap<>();
+        }
+    }
 
     public WebManager(String host, int port) {
         this.host = host;
         this.port = port;
 
-        // Utilise le dossier du plugin pour stocker les fichiers web
+        // Initialiser les 10 jeux avec le statut "unavailable"
+        for (int i = 1; i <= 10; i++) {
+            gameStates.put(i, new GameState(i, "unavailable"));
+        }
+
+        // ...existing code...
         File webFolder = new File(Main.getInstance().getDataFolder(), "web");
         if (!webFolder.exists()) {
             webFolder.mkdirs();
@@ -149,6 +174,7 @@ public class WebManager {
             // Utilise 0.0.0.0 pour écouter sur toutes les interfaces (nécessaire dans Docker)
             server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0);
             server.createContext("/", new StaticFileHandler());
+            server.createContext("/api/games", new ApiGamesHandler());
             server.setExecutor(null);
             server.start();
 
@@ -164,6 +190,46 @@ public class WebManager {
             server.stop(0);
             Bukkit.getLogger().info("§c[WebManager] Serveur web arrêté");
         }
+    }
+
+    /**
+     * Définit un jeu comme non dévoilé
+     */
+    public void setGameUnavailable(int gameNumber) {
+        if (gameNumber >= 1 && gameNumber <= 10) {
+            gameStates.put(gameNumber, new GameState(gameNumber, "unavailable"));
+        }
+    }
+
+    /**
+     * Définit un jeu comme en cours
+     */
+    public void setGameInProgress(int gameNumber, String gameName) {
+        if (gameNumber >= 1 && gameNumber <= 10) {
+            GameState state = new GameState(gameNumber, "in-progress");
+            state.gameName = gameName;
+            gameStates.put(gameNumber, state);
+        }
+    }
+
+    /**
+     * Définit un jeu comme terminé avec les classements
+     */
+    public void setGameFinished(int gameNumber, String gameName, HashMap<Player, Float> rankings) {
+        if (gameNumber >= 1 && gameNumber <= 10) {
+            GameState state = new GameState(gameNumber, "finished");
+            state.gameName = gameName;
+            // Convertir les Player en String (nom du joueur)
+            rankings.forEach((player, score) -> state.rankings.put(player.getName(), score));
+            gameStates.put(gameNumber, state);
+        }
+    }
+
+    /**
+     * Récupère tous les états des jeux
+     */
+    public Map<Integer, GameState> getGameStates() {
+        return new HashMap<>(gameStates);
     }
 
     private class StaticFileHandler implements HttpHandler {
@@ -219,6 +285,75 @@ public class WebManager {
             if (filePath.endsWith(".svg")) return "image/svg+xml";
             if (filePath.endsWith(".ico")) return "image/x-icon";
             return "application/octet-stream";
+        }
+    }
+
+    private class ApiGamesHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if (!exchange.getRequestMethod().equalsIgnoreCase("GET")) {
+                sendJsonResponse(exchange, 405, "{\"error\": \"Method not allowed\"}");
+                return;
+            }
+
+            // Construire le JSON avec tous les états des jeux
+            StringBuilder jsonBuilder = new StringBuilder();
+            jsonBuilder.append("{\"games\": {");
+
+            boolean first = true;
+            for (int i = 1; i <= 10; i++) {
+                GameState state = gameStates.get(i);
+                if (!first) jsonBuilder.append(",");
+                first = false;
+
+                jsonBuilder.append("\"").append(i).append("\": {");
+                jsonBuilder.append("\"gameNumber\":").append(state.gameNumber).append(",");
+                jsonBuilder.append("\"gameName\":\"").append(escapeJson(state.gameName)).append("\",");
+                jsonBuilder.append("\"status\":\"").append(state.status).append("\",");
+                jsonBuilder.append("\"rankings\":{");
+
+                // Ajouter les rankings triés par score
+                boolean firstRank = true;
+                var sortedRankings = state.rankings.entrySet().stream()
+                        .sorted((e1, e2) -> Float.compare(e2.getValue(), e1.getValue()))
+                        .toList();
+
+                int rank = 1;
+                for (var entry : sortedRankings) {
+                    if (!firstRank) jsonBuilder.append(",");
+                    firstRank = false;
+                    jsonBuilder.append("\"").append(rank).append("\":{");
+                    jsonBuilder.append("\"name\":\"").append(escapeJson(entry.getKey())).append("\",");
+                    jsonBuilder.append("\"score\":").append(entry.getValue());
+                    jsonBuilder.append("}");
+                    rank++;
+                }
+
+                jsonBuilder.append("}");
+                jsonBuilder.append("}");
+            }
+
+            jsonBuilder.append("}}");
+
+            sendJsonResponse(exchange, 200, jsonBuilder.toString());
+        }
+
+        private void sendJsonResponse(HttpExchange exchange, int statusCode, String json) throws IOException {
+            byte[] response = json.getBytes();
+            exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+            exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
+            exchange.sendResponseHeaders(statusCode, response.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(response);
+            }
+        }
+
+        private String escapeJson(String str) {
+            return str.replace("\\", "\\\\")
+                    .replace("\"", "\\\"")
+                    .replace("\n", "\\n")
+                    .replace("\r", "\\r")
+                    .replace("\t", "\\t");
         }
     }
 

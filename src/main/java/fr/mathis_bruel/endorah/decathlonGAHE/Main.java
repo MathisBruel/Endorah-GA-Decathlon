@@ -2,6 +2,8 @@ package fr.mathis_bruel.endorah.decathlonGAHE;
 
 import fr.mathis_bruel.endorah.decathlonGAHE.commands.DecathlonCommand;
 import fr.mathis_bruel.endorah.decathlonGAHE.commands.DecathlonTabCompleter;
+import fr.mathis_bruel.endorah.decathlonGAHE.listeners.ListenerManager;
+import fr.mathis_bruel.endorah.decathlonGAHE.manager.GamesManager;
 import fr.mathis_bruel.endorah.decathlonGAHE.manager.WebManager;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -10,6 +12,9 @@ public final class Main extends JavaPlugin {
 
     private static final String PREFIX = "§f[§bDecathlon§f] §7| §6";
     private static Main instance;
+    private ListenerManager listenerManager;
+
+    private static GamesManager gamesManager;
 
     private WebManager webManager;
 
@@ -34,7 +39,10 @@ public final class Main extends JavaPlugin {
         Bukkit.getServer().getConsoleSender().sendMessage("§6-------------------------------------");
 
         this.instance = this;
+        gamesManager = new GamesManager();
         saveDefaultConfig();
+        this.listenerManager = new ListenerManager(this);
+        this.listenerManager.registerListener();
 
         this.webManager = new WebManager(this.getConfig().getString("web.host"), this.getConfig().getInt("web.port"));
 
@@ -77,5 +85,17 @@ public final class Main extends JavaPlugin {
 
     public static void setInstance(Main instance) {
         Main.instance = instance;
+    }
+
+    public ListenerManager getListenerManager() {
+        return listenerManager;
+    }
+
+    public static GamesManager getGamesManager() {
+        return gamesManager;
+    }
+
+    public WebManager getWebManager() {
+        return webManager;
     }
 }

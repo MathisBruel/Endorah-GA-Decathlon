@@ -27,7 +27,7 @@ public class StartHandler {
             return;
         }
 
-        gameEnum.getStartHandler().accept(arena);
+        Main.getGamesManager().startGame(gameEnum, arena);
 
         sender.sendMessage(Main.getInstance().getPrefix() + "§aL'arène §b" + arena + "§a du jeu §b" + game + "§a a été démarrée.");
     }

@@ -1,4 +1,9 @@
 package fr.mathis_bruel.endorah.decathlonGAHE.listeners;
 
-public class JumpGameListener {
+import org.bukkit.event.Listener;
+
+public class JumpGameListener implements Listener {
+
+
+
 }
