@@ -1,6 +1,7 @@
 package fr.mathis_bruel.endorah.decathlonGAHE;
 
 import fr.mathis_bruel.endorah.decathlonGAHE.commands.DecathlonCommand;
+import fr.mathis_bruel.endorah.decathlonGAHE.commands.DecathlonTabCompleter;
 import fr.mathis_bruel.endorah.decathlonGAHE.manager.WebManager;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -37,6 +38,7 @@ public final class Main extends JavaPlugin {
 
         this.webManager = new WebManager(this.getConfig().getString("web.host"), this.getConfig().getInt("web.port"));
 
+        getCommand("decathlon").setTabCompleter(new DecathlonTabCompleter());
         getCommand("decathlon").setExecutor(new DecathlonCommand());
     }
 

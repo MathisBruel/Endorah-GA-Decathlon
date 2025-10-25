@@ -2,3 +2,18 @@ name: DecathlonGAHE
 version: '1.0-SNAPSHOT'
 main: fr.mathis_bruel.endorah.decathlonGAHE.Main
 api-version: '1.21'
+author: "Mathis_Bruel"
+description: Plugin de mini-jeu Decathlon GAHE avec gestion d'arènes multiples
+commands:
+  decathlon:
+    description: Commande principale du plugin Decathlon GAHE
+    usage: /decathlon <subcommand>
+permissions:
+  decathlon.admin:
+    description: Permissions d'administration
+    default: op
+  decathlon.user:
+    description: Permissions de jouer au Decathlon GAHE
+  decathlon.bypass:
+    description: Permissions pour ne pas jouer au Decathlon GAHE
+    default: op
