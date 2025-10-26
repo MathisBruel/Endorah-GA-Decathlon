@@ -1,6 +1,7 @@
 web:
   port: 25579
   host: localhost
+  url: http://212.114.19.105:25579
 
 # Structure exemple du décathlon (généré automatiquement):
 # decathlon:

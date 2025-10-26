@@ -2,6 +2,7 @@ package fr.mathis_bruel.endorah.decathlonGAHE;
 
 import fr.mathis_bruel.endorah.decathlonGAHE.commands.DecathlonCommand;
 import fr.mathis_bruel.endorah.decathlonGAHE.commands.DecathlonTabCompleter;
+import fr.mathis_bruel.endorah.decathlonGAHE.expansions.DecathlonExpansion;
 import fr.mathis_bruel.endorah.decathlonGAHE.listeners.ListenerManager;
 import fr.mathis_bruel.endorah.decathlonGAHE.manager.GamesManager;
 import fr.mathis_bruel.endorah.decathlonGAHE.manager.WebManager;
@@ -43,13 +44,21 @@ public final class Main extends JavaPlugin {
         this.listenerManager = new ListenerManager(this);
         this.listenerManager.registerListener();
 
-        this.webManager = new WebManager(this.getConfig().getString("web.host"), this.getConfig().getInt("web.port"));
+        this.webManager = new WebManager(this.getConfig().getString("web.host"), this.getConfig().getInt("web.port"), this.getConfig().getString("web.url"));
         
         gamesManager = new GamesManager();
         gamesManager.initialize();
 
         getCommand("decathlon").setTabCompleter(new DecathlonTabCompleter());
         getCommand("decathlon").setExecutor(new DecathlonCommand());
+
+        // Enregistrer l'expansion PlaceholderAPI
+        if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
+            new DecathlonExpansion(this).register();
+            Bukkit.getLogger().info("§a[DecathlonGAHE] Extension PlaceholderAPI enregistrée avec succès!");
+        } else {
+            Bukkit.getLogger().warning("§c[DecathlonGAHE] PlaceholderAPI n'est pas installé! Les placeholders ne fonctionneront pas.");
+        }
     }
 
     @Override

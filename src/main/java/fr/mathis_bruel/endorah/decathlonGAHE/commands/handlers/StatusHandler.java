@@ -1,6 +1,7 @@
 package fr.mathis_bruel.endorah.decathlonGAHE.commands.handlers;
 
 import fr.mathis_bruel.endorah.decathlonGAHE.Main;
+import fr.mathis_bruel.endorah.decathlonGAHE.manager.GameHistoryEntry;
 import org.bukkit.command.CommandSender;
 import org.jetbrains.annotations.NotNull;
 
@@ -12,8 +13,7 @@ public class StatusHandler {
 
     public static void handle(@NotNull CommandSender sender) {
         int currentGame = Main.getGamesManager().getCurrentGameNumber();
-        Map<Integer, fr.mathis_bruel.endorah.decathlonGAHE.manager.GamesManager.GameHistoryEntry> history = 
-                Main.getGamesManager().getGameHistory();
+        Map<Integer, GameHistoryEntry> history = Main.getGamesManager().getGameHistory();
 
         sender.sendMessage(Main.getInstance().getPrefix() + "§aStatut du décathlon:");
         sender.sendMessage(Main.getInstance().getPrefix() + "§7- Jeu actuel: §b" + currentGame + " / 10");
@@ -24,8 +24,8 @@ public class StatusHandler {
             
             SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy HH:mm:ss");
             
-            for (Map.Entry<Integer, fr.mathis_bruel.endorah.decathlonGAHE.manager.GamesManager.GameHistoryEntry> entry : history.entrySet()) {
-                fr.mathis_bruel.endorah.decathlonGAHE.manager.GamesManager.GameHistoryEntry gameEntry = entry.getValue();
+            for (Map.Entry<Integer, GameHistoryEntry> entry : history.entrySet()) {
+                GameHistoryEntry gameEntry = entry.getValue();
                 Date date = new Date(gameEntry.getTimestamp());
                 
                 sender.sendMessage(Main.getInstance().getPrefix() + 

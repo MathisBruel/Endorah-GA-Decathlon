@@ -20,3 +20,4 @@ permissions:
   decathlon.reload:
     description: Permet de recharger la configuration et mettre à jour le site web
     default: op
+softdepend: [PlaceholderAPI]

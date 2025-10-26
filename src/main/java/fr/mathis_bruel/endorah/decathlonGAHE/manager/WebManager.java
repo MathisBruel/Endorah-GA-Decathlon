@@ -22,6 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class WebManager {
     private String host;
     private int port;
+    private String url;
     private HttpServer server;
     private Path webRoot;
     private final Map<Integer, GameState> gameStates = new ConcurrentHashMap<>();
@@ -41,9 +42,10 @@ public class WebManager {
         }
     }
 
-    public WebManager(String host, int port) {
+    public WebManager(String host, int port, String url) {
         this.host = host;
         this.port = port;
+        this.url = url;
 
         for (int i = 1; i <= 10; i++) {
             gameStates.put(i, new GameState(i, "unavailable"));
@@ -287,14 +289,13 @@ public class WebManager {
 
     public void start() {
         try {
-            // Utilise 0.0.0.0 pour écouter sur toutes les interfaces (nécessaire dans Docker)
-            server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0);
+            server = HttpServer.create(new InetSocketAddress(host, port), 0);
             server.createContext("/", new StaticFileHandler());
             server.createContext("/api/games", new ApiGamesHandler());
             server.setExecutor(null);
             server.start();
 
-            Bukkit.getLogger().info("§a[WebManager] Serveur web démarré sur http://" + host + ":" + port);
+            Bukkit.getLogger().info("§a[WebManager] Serveur web démarré sur "+ url);
         } catch (IOException e) {
             Bukkit.getLogger().severe("§c[WebManager] Erreur lors du démarrage du serveur web: " + e.getMessage());
             e.printStackTrace();
