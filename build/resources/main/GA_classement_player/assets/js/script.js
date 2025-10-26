@@ -98,7 +98,6 @@ function createGameElement(gameData) {
 // Mettre à jour la page au chargement
 document.addEventListener('DOMContentLoaded', () => {
     updateGamesDisplay();
-    // Rafraîchir toutes les 5 secondes
-    setInterval(updateGamesDisplay, 5000);
+    setInterval(updateGamesDisplay, 1000);
 });
 

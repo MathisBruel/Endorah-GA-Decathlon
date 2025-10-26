@@ -37,6 +37,28 @@ public class DecathlonCommand implements CommandExecutor {
             case "classement":
                 ClassementHandler.handle(commandSender, strings);
                 break;
+            case "reload":
+                // Permission check: demande la permission 'decathlon.reload' ou op
+                if (!commandSender.hasPermission("decathlon.reload") && !commandSender.isOp()) {
+                    commandSender.sendMessage(Main.getInstance().getPrefix() + "§cVous n'avez pas la permission d'exécuter cette commande.");
+                    break;
+                }
+
+                // Reload config
+                Main.getInstance().reloadConfig();
+
+                // Recharger les données du GamesManager (qui mettra aussi à jour le WebManager via loadGameStates)
+                if (Main.getGamesManager() != null) {
+                    Main.getGamesManager().loadDecathlonData();
+                }
+
+                // Demander au WebManager de recharger les fichiers et redémarrer le serveur web
+                if (Main.getInstance().getWebManager() != null) {
+                    Main.getInstance().getWebManager().reload();
+                }
+
+                commandSender.sendMessage(Main.getInstance().getPrefix() + "§aConfiguration rechargée et site web mis à jour.");
+                break;
             default:
                 commandSender.sendMessage(Main.getInstance().getPrefix() + "§cSous-commande inconnue. Tapez §b/decathlon help§c pour l'aide.");
                 break;

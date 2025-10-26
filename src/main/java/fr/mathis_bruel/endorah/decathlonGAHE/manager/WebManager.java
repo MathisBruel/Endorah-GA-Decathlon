@@ -14,6 +14,7 @@ import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -60,10 +61,10 @@ public class WebManager {
         start();
     }
 
-    public void loadGameStates(Map<Integer, fr.mathis_bruel.endorah.decathlonGAHE.manager.GamesManager.GameHistoryEntry> gameHistory, int currentGameNumber) {
-        for (Map.Entry<Integer, fr.mathis_bruel.endorah.decathlonGAHE.manager.GamesManager.GameHistoryEntry> entry : gameHistory.entrySet()) {
+    public void loadGameStates(Map<Integer, GameHistoryEntry> gameHistory, int currentGameNumber) {
+        for (Map.Entry<Integer, GameHistoryEntry> entry : gameHistory.entrySet()) {
             int gameNumber = entry.getKey();
-            fr.mathis_bruel.endorah.decathlonGAHE.manager.GamesManager.GameHistoryEntry historyEntry = entry.getValue();
+            GameHistoryEntry historyEntry = entry.getValue();
             
             GameState state = new GameState(gameNumber, "finished");
             state.gameName = historyEntry.getGameName();
@@ -99,6 +100,29 @@ public class WebManager {
         Bukkit.getLogger().info("§a[WebManager] Fichiers web copiés dans: " + webFolder.getAbsolutePath());
     }
 
+    // Variante qui force l'écrasement des fichiers existants
+    private void copyWebResourcesForce(File webFolder) {
+        String[] webFiles = {"index.html", "README.md"};
+        String[] webDirs = {"assets/css", "assets/js", "assets/img"};
+
+        // Créer les sous-dossiers
+        for (String dir : webDirs) {
+            new File(webFolder, dir).mkdirs();
+        }
+
+        // Copier les fichiers depuis les ressources (écrasement)
+        for (String fileName : webFiles) {
+            copyResourceFileForce("GA_classement_player/" + fileName, new File(webFolder, fileName));
+        }
+
+        // Copier les fichiers des dossiers assets
+        copyResourceDirectoryForce("GA_classement_player/assets/css", new File(webFolder, "assets/css"));
+        copyResourceDirectoryForce("GA_classement_player/assets/js", new File(webFolder, "assets/js"));
+        copyResourceDirectoryForce("GA_classement_player/assets/img", new File(webFolder, "assets/img"));
+
+        Bukkit.getLogger().info("§a[WebManager] (force) Fichiers web copiés dans: " + webFolder.getAbsolutePath());
+    }
+
     private void copyResourceFile(String resourcePath, File destination) {
         try {
             if (destination.exists()) {
@@ -112,6 +136,22 @@ public class WebManager {
             }
 
             Files.copy(inputStream, destination.toPath());
+            inputStream.close();
+        } catch (IOException e) {
+            Bukkit.getLogger().warning("§e[WebManager] Erreur lors de la copie de " + resourcePath + ": " + e.getMessage());
+        }
+    }
+
+    // Copie en forçant l'écrasement
+    private void copyResourceFileForce(String resourcePath, File destination) {
+        try {
+            var inputStream = Main.getInstance().getResource(resourcePath);
+            if (inputStream == null) {
+                Bukkit.getLogger().warning("§e[WebManager] Ressource introuvable: " + resourcePath);
+                return;
+            }
+
+            Files.copy(inputStream, destination.toPath(), StandardCopyOption.REPLACE_EXISTING);
             inputStream.close();
         } catch (IOException e) {
             Bukkit.getLogger().warning("§e[WebManager] Erreur lors de la copie de " + resourcePath + ": " + e.getMessage());
@@ -183,6 +223,68 @@ public class WebManager {
         }
     }
 
+    // Copie d'un dossier en forçant l'écrasement
+    private void copyResourceDirectoryForce(String resourceDir, File destDir) {
+        try {
+            java.net.URI uri = Main.class.getProtectionDomain().getCodeSource().getLocation().toURI();
+            File jarFile = new File(uri);
+
+            if (jarFile.isFile()) {
+                // Mode production (JAR)
+                java.util.jar.JarFile jar = null;
+                try {
+                    jar = new java.util.jar.JarFile(jarFile);
+                    java.util.Enumeration<java.util.jar.JarEntry> entries = jar.entries();
+                    while (entries.hasMoreElements()) {
+                        java.util.jar.JarEntry entry = entries.nextElement();
+                        String entryName = entry.getName();
+
+                        if (entryName.startsWith(resourceDir + "/") && !entry.isDirectory()) {
+                            String fileName = entryName.substring(entryName.lastIndexOf('/') + 1);
+                            File destFile = new File(destDir, fileName);
+
+                            java.io.InputStream is = null;
+                            try {
+                                is = jar.getInputStream(entry);
+                                Files.copy(is, destFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                            } finally {
+                                if (is != null) {
+                                    is.close();
+                                }
+                            }
+                        }
+                    }
+                } finally {
+                    if (jar != null) {
+                        jar.close();
+                    }
+                }
+            } else {
+                // Mode développement (dossier)
+                java.net.URL resourceUrl = Main.class.getClassLoader().getResource(resourceDir);
+                if (resourceUrl != null) {
+                    Path resourcePath = Paths.get(resourceUrl.toURI());
+                    java.util.stream.Stream<Path> walk = Files.walk(resourcePath);
+                    try {
+                        walk.filter(Files::isRegularFile)
+                            .forEach(source -> {
+                                try {
+                                    File destFile = new File(destDir, source.getFileName().toString());
+                                    Files.copy(source, destFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                                } catch (IOException e) {
+                                    Bukkit.getLogger().warning("§e[WebManager] Erreur copie: " + e.getMessage());
+                                }
+                            });
+                    } finally {
+                        walk.close();
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Bukkit.getLogger().warning("§e[WebManager] Erreur lors de la copie du dossier " + resourceDir + ": " + e.getMessage());
+        }
+    }
+
     public void start() {
         try {
             // Utilise 0.0.0.0 pour écouter sur toutes les interfaces (nécessaire dans Docker)
@@ -203,6 +305,34 @@ public class WebManager {
         if (server != null) {
             server.stop(0);
             Bukkit.getLogger().info("§c[WebManager] Serveur web arrêté");
+        }
+    }
+
+    /**
+     * Recharge les fichiers web et redémarre le serveur
+     */
+    public void reload() {
+        try {
+            stop();
+
+            File webFolder = new File(Main.getInstance().getDataFolder(), "web");
+            if (!webFolder.exists()) webFolder.mkdirs();
+
+            copyWebResourcesForce(webFolder);
+
+            this.webRoot = webFolder.toPath();
+
+            // Recharger l'état des jeux depuis le GamesManager (si disponible)
+            if (Main.getGamesManager() != null) {
+                Main.getGamesManager().loadDecathlonData();
+            }
+
+            start();
+
+            Bukkit.getLogger().info("§a[WebManager] Reload effectué");
+        } catch (Exception e) {
+            Bukkit.getLogger().severe("§c[WebManager] Erreur lors du reload: " + e.getMessage());
+            e.printStackTrace();
         }
     }
 
@@ -320,7 +450,7 @@ public class WebManager {
                     if (!first) jsonBuilder.append(",");
                     first = false;
 
-                    jsonBuilder.append("\"").append(i).append("\": {");
+                    jsonBuilder.append("\"" + i + "\": {");
                     jsonBuilder.append("\"gameNumber\":").append(state.gameNumber).append(",");
                     jsonBuilder.append("\"gameName\":\"").append(escapeJson(state.gameName)).append("\",");
                     jsonBuilder.append("\"status\":\"").append(state.status).append("\",");
@@ -345,7 +475,7 @@ public class WebManager {
                         for (var entry : sortedRankings) {
                             if (!firstRank) jsonBuilder.append(",");
                             firstRank = false;
-                            jsonBuilder.append("\"").append(rank).append("\":{");
+                            jsonBuilder.append("\"" + rank + "\":{");
                             jsonBuilder.append("\"name\":\"").append(escapeJson(entry.getKey())).append("\",");
                             jsonBuilder.append("\"score\":\"").append(escapeJson(entry.getValue())).append("\"");
                             jsonBuilder.append("}");

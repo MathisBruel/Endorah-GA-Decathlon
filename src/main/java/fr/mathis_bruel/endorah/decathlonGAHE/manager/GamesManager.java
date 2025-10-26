@@ -161,33 +161,4 @@ public class GamesManager {
         return new HashMap<>(globalRanking);
     }
 
-    public static class GameHistoryEntry {
-        private int gameNumber;
-        private String gameName;
-        private long timestamp;
-        private Map<String, String> rankings;
-
-        public GameHistoryEntry(int gameNumber, String gameName, long timestamp, Map<String, String> rankings) {
-            this.gameNumber = gameNumber;
-            this.gameName = gameName;
-            this.timestamp = timestamp;
-            this.rankings = rankings;
-        }
-
-        public int getGameNumber() {
-            return gameNumber;
-        }
-
-        public String getGameName() {
-            return gameName;
-        }
-
-        public long getTimestamp() {
-            return timestamp;
-        }
-
-        public Map<String, String> getRankings() {
-            return rankings;
-        }
-    }
 }
