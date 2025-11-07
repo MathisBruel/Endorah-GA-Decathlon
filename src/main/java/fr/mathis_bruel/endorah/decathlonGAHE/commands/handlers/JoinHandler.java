@@ -44,8 +44,13 @@ public class JoinHandler {
             return;
         }
 
-        Bukkit.getOnlinePlayers().stream().filter(player -> !player.hasPermission("decathlon.bypass")).forEach(player -> gameEnum.getJoinHandler().accept(player, arena));
-
+        java.util.List<Player> players = new java.util.ArrayList<>(Bukkit.getOnlinePlayers());
+        players.removeIf(player -> player.hasPermission("decathlon.bypass"));
+        for (int i = 0; i < players.size(); i++) {
+            Player player = players.get(i);
+            long delayTicks = 4L * i;
+            Bukkit.getScheduler().runTaskLater(Main.getInstance(), () -> gameEnum.getJoinHandler().accept(player, arena), delayTicks);
+        }
         sender.sendMessage(Main.getInstance().getPrefix() + "§aLes joueurs ont rejoint l'arène §b" + arena + "§a du jeu §b" + game + "§a.");
     }
 }

@@ -257,13 +257,13 @@ public class DecathlonExpansion extends PlaceholderExpansion {
                     return isScore ? "0.00" : "Aucun";
                 }
                 
-                // Trier les joueurs par score (du plus bas au plus haut pour le classement)
+                // Trier les joueurs par score (du plus haut au plus bas, comme sur le site web)
                 String playerAtRank = gameEntry.getRankings().entrySet().stream()
                     .sorted((e1, e2) -> {
                         try {
                             float score1 = Float.parseFloat(e1.getValue().replace(",", "."));
                             float score2 = Float.parseFloat(e2.getValue().replace(",", "."));
-                            return Float.compare(score1, score2);
+                            return Float.compare(score2, score1); // Inversé pour avoir le plus haut en premier
                         } catch (NumberFormatException e) {
                             return 0;
                         }

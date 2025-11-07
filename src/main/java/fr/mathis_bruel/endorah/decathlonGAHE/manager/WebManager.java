@@ -470,7 +470,20 @@ public class WebManager {
                                         return 0;
                                     }
                                 })
-                                .toList();
+                                .toList()
+                                .stream().filter(
+                                        new java.util.function.Predicate<Map.Entry<String, String>>() {
+                                            private int count = 0;
+                                            @Override
+                                            public boolean test(Map.Entry<String, String> entry) {
+                                                if (count < 10) {
+                                                    count++;
+                                                    return true;
+                                                }
+                                                return false;
+                                            }
+                                        }
+                                ) .collect(java.util.stream.Collectors.toList());
 
                         int rank = 1;
                         for (var entry : sortedRankings) {

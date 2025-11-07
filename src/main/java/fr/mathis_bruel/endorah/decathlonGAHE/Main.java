@@ -3,7 +3,7 @@ package fr.mathis_bruel.endorah.decathlonGAHE;
 import fr.mathis_bruel.endorah.decathlonGAHE.commands.DecathlonCommand;
 import fr.mathis_bruel.endorah.decathlonGAHE.commands.DecathlonTabCompleter;
 import fr.mathis_bruel.endorah.decathlonGAHE.expansions.DecathlonExpansion;
-import fr.mathis_bruel.endorah.decathlonGAHE.listeners.ListenerManager;
+import fr.mathis_bruel.endorah.decathlonGAHE.manager.ListenerManager;
 import fr.mathis_bruel.endorah.decathlonGAHE.manager.GamesManager;
 import fr.mathis_bruel.endorah.decathlonGAHE.manager.WebManager;
 import org.bukkit.Bukkit;

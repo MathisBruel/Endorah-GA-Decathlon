@@ -49,7 +49,15 @@ public class GameHistoryEntry {
 
     public String getWinner() {
         return rankings.entrySet().stream()
-            .min(Map.Entry.comparingByValue())
+            .max((e1, e2) -> {
+                try {
+                    float score1 = Float.parseFloat(e1.getValue().replace(",", "."));
+                    float score2 = Float.parseFloat(e2.getValue().replace(",", "."));
+                    return Float.compare(score1, score2);
+                } catch (NumberFormatException e) {
+                    return 0;
+                }
+            })
             .map(Map.Entry::getKey)
             .orElse("Aucun");
     }

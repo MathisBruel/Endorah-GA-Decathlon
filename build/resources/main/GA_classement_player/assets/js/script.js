@@ -70,8 +70,11 @@ function createGameElement(gameData) {
             // Image
             const tdImg = document.createElement('td');
             const img = document.createElement('img');
-            img.src = 'assets/img/Tete_Skin.png';
+            img.src = 'https://mc-heads.net/avatar/' + encodeURIComponent(rankData.name) + '/32';
             img.alt = 'joueur';
+            img.onerror = function() {
+                this.src = 'assets/img/Tete_Skin.png';
+            };
             tdImg.appendChild(img);
             row.appendChild(tdImg);
 
