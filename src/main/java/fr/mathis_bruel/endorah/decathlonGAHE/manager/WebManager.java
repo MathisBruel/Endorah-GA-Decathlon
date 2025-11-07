@@ -292,6 +292,7 @@ public class WebManager {
             server = HttpServer.create(new InetSocketAddress(host, port), 0);
             server.createContext("/", new StaticFileHandler());
             server.createContext("/api/games", new ApiGamesHandler());
+            server.createContext("/api/ranking", new ApiRankingHandler());
             server.setExecutor(null);
             server.start();
 
@@ -536,5 +537,72 @@ public class WebManager {
 
     public int getPort() {
         return port;
+    }
+
+    private class ApiRankingHandler implements HttpHandler {
+        @Override
+        public void handle(HttpExchange exchange) throws IOException {
+            if (!exchange.getRequestMethod().equalsIgnoreCase("GET")) {
+                sendJsonResponse(exchange, 405, "{\"error\": \"Method not allowed\"}");
+                return;
+            }
+
+            try {
+                Map<String, Float> globalRanking = Main.getGamesManager().getGlobalRanking();
+                
+                var sortedRanking = globalRanking.entrySet().stream()
+                    .sorted((e1, e2) -> Float.compare(e2.getValue(), e1.getValue()))
+                    .limit(3)
+                    .toList();
+
+                StringBuilder jsonBuilder = new StringBuilder();
+                jsonBuilder.append("{\"ranking\":{");
+
+                int rank = 1;
+                boolean first = true;
+                for (var entry : sortedRanking) {
+                    if (!first) jsonBuilder.append(",");
+                    first = false;
+
+                    jsonBuilder.append("\"").append(rank).append("\":{");
+                    jsonBuilder.append("\"name\":\"").append(escapeJson(entry.getKey())).append("\",");
+                    
+                    java.text.DecimalFormatSymbols symbols = new java.text.DecimalFormatSymbols();
+                    symbols.setDecimalSeparator(',');
+                    java.text.DecimalFormat df = new java.text.DecimalFormat("0.00", symbols);
+                    String formattedScore = df.format(entry.getValue());
+                    
+                    jsonBuilder.append("\"score\":\"").append(formattedScore).append("\"");
+                    jsonBuilder.append("}");
+                    rank++;
+                }
+
+                jsonBuilder.append("}}");
+
+                sendJsonResponse(exchange, 200, jsonBuilder.toString());
+            } catch (Exception e) {
+                Bukkit.getLogger().severe("[WebManager] Erreur lors de la génération du classement: " + e.getMessage());
+                e.printStackTrace();
+                sendJsonResponse(exchange, 500, "{\"error\": \"Internal server error\"}");
+            }
+        }
+
+        private void sendJsonResponse(HttpExchange exchange, int statusCode, String json) throws IOException {
+            byte[] response = json.getBytes();
+            exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+            exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
+            exchange.sendResponseHeaders(statusCode, response.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(response);
+            }
+        }
+
+        private String escapeJson(String str) {
+            return str.replace("\\", "\\\\")
+                    .replace("\"", "\\\"")
+                    .replace("\n", "\\n")
+                    .replace("\r", "\\r")
+                    .replace("\t", "\\t");
+        }
     }
 }

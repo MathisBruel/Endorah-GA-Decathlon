@@ -1,4 +1,71 @@
-// Récupère et affiche les données des jeux depuis l'API
+async function updatePodiumDisplay() {
+    try {
+        const response = await fetch('/api/ranking');
+        const data = await response.json();
+
+        const podiumContainer = document.querySelector('.podium-static');
+        if (!podiumContainer) return;
+
+        podiumContainer.innerHTML = '';
+
+        const ranking = data.ranking;
+        if (!ranking || Object.keys(ranking).length === 0) {
+            return;
+        }
+
+        const positions = ['second', 'first', 'third'];
+        const order = [2, 1, 3];
+
+        order.forEach((pos) => {
+            const playerData = ranking[pos];
+            if (!playerData) return;
+
+            const position = positions[order.indexOf(pos)];
+            const podiumCol = createPodiumColumn(pos, playerData, position);
+            podiumContainer.appendChild(podiumCol);
+        });
+    } catch (error) {
+        console.error('Erreur lors de la récupération du classement:', error);
+    }
+}
+
+function createPodiumColumn(rank, playerData, position) {
+    const col = document.createElement('div');
+    col.className = `podium-col ${position}`;
+
+    const player = document.createElement('div');
+    player.className = `podium-player ${position}`;
+
+    const avatar = document.createElement('div');
+    avatar.className = 'podium-avatar';
+
+    const img = document.createElement('img');
+    img.src = 'assets/img/persoMinecraft.png';
+    img.alt = 'avatar';
+
+    avatar.appendChild(img);
+    player.appendChild(avatar);
+
+    const stand = document.createElement('div');
+    stand.className = `stand ${position}`;
+
+    const label = document.createElement('div');
+    label.className = 'stand-label';
+    label.textContent = `TOP ${rank}`;
+
+    const score = document.createElement('div');
+    score.className = 'stand-score';
+    score.textContent = `${playerData.name} - ${playerData.score} pts`;
+
+    stand.appendChild(label);
+    stand.appendChild(score);
+
+    col.appendChild(player);
+    col.appendChild(stand);
+
+    return col;
+}
+
 async function updateGamesDisplay() {
     try {
         const response = await fetch('/api/games');
@@ -7,10 +74,8 @@ async function updateGamesDisplay() {
         const gamesList = document.querySelector('.main_jeu_list');
         if (!gamesList) return;
 
-        // Vider la liste existante
         gamesList.innerHTML = '';
 
-        // Pour chaque jeu (1 à 10)
         for (let i = 1; i <= 10; i++) {
             const gameData = data.games[i];
             const gameItem = createGameElement(gameData);
@@ -70,11 +135,8 @@ function createGameElement(gameData) {
             // Image
             const tdImg = document.createElement('td');
             const img = document.createElement('img');
-            img.src = 'https://mc-heads.net/avatar/' + encodeURIComponent(rankData.name) + '/32';
+            img.src = 'assets/img/Tete_Skin.png';
             img.alt = 'joueur';
-            img.onerror = function() {
-                this.src = 'assets/img/Tete_Skin.png';
-            };
             tdImg.appendChild(img);
             row.appendChild(tdImg);
 
@@ -98,9 +160,80 @@ function createGameElement(gameData) {
     return div;
 }
 
-// Mettre à jour la page au chargement
+function truncatePlayerNames() {
+    const scoreElements = document.querySelectorAll('.stand-score');
+    scoreElements.forEach(element => {
+        const text = element.textContent.trim();
+        const match = text.match(/^(.+?)\s*-\s*(\d+)\s*pts$/);
+        if (match) {
+            let playerName = match[1].trim();
+            const score = match[2];
+            if (playerName.length > 10) {
+                playerName = playerName.substring(0, 10) + '...';
+            }
+            element.textContent = `${playerName} - ${score} pts`;
+        }
+    });
+}
+
+function forceGifReload() {
+    const banner = document.querySelector('.banner');
+    if (banner) {
+        const timestamp = Date.now();
+        const gifUrl = `assets/img/animation/anime_ink.gif?t=${timestamp}`;
+        banner.style.webkitMaskImage = `url("${gifUrl}")`;
+        banner.style.maskImage = `url("${gifUrl}")`;
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+    forceGifReload();
+    updatePodiumDisplay();
     updateGamesDisplay();
-    setInterval(updateGamesDisplay, 1000);
+    truncatePlayerNames();
+    setInterval(() => {
+        updatePodiumDisplay();
+        updateGamesDisplay();
+        truncatePlayerNames();
+    }, 5000);
 });
 
+
+
+
+// cryptage
+function corruptText(text) {
+    const chars = '█▓▒░▄▀▌▒▓█░▒▓▄▀▌█▓▒░▓▒░▄▀▌▒▓█░▒▓▄▀▌!@#$%^&*()_+-=[]{}|;:,.<>?~`0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    return text.split('').map((char, i) => {
+        if (char === ' ') return ' ';
+        return chars[Math.floor(Math.random() * chars.length)];
+    }).join('');
+}
+
+function applyCorruption(element) {
+    const textNodes = [];
+    
+    function findTextNodes(node) {
+        if (node.nodeType === 3 && node.textContent.trim()) {
+            textNodes.push(node);
+        } else {
+            for (let child of node.childNodes) {
+                findTextNodes(child);
+            }
+        }
+    }
+    
+    findTextNodes(element);
+    
+    textNodes.forEach(node => {
+        const originalText = node.textContent;
+        node.textContent = corruptText(originalText);
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const corruptedItems = document.querySelectorAll('.main_jeu_item.corrupted');
+    corruptedItems.forEach(item => {
+        applyCorruption(item);
+    });
+});
